@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>FruitHarvest Admin</title>
+  <script src="./config.js"></script>
+  <style>
+    body{margin:0;font-family:Arial;background:#f4f7fb;color:#172033}
+    .app{display:grid;grid-template-columns:240px 1fr;min-height:100vh}
+    aside{background:#0f172a;color:white;padding:20px}
+    .brand{font-size:24px;font-weight:bold;margin-bottom:24px}
+    .nav div{padding:12px;border-radius:10px;margin:8px 0}
+    .nav .active{background:#16a34a}
+    main{padding:24px}
+    .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+    .card{background:white;border:1px solid #e2e8f0;border-radius:18px;padding:16px;box-shadow:0 8px 20px rgba(15,23,42,.05)}
+    .grid{display:grid;grid-template-columns:1.4fr .8fr;gap:18px}
+    input,textarea,select{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:10px;margin-top:6px}
+    label{display:block;margin-top:12px;font-weight:bold;font-size:13px}
+    button{border:0;border-radius:10px;padding:11px 14px;font-weight:bold;cursor:pointer}
+    .primary{background:#15803d;color:white}.ghost{background:#f1f5f9}
+    table{width:100%;border-collapse:collapse} th,td{padding:12px;border-bottom:1px solid #e2e8f0;text-align:left}
+    .ok{color:#15803d;font-weight:bold}.bad{color:#dc2626;font-weight:bold}
+    .spinner{width:20px;height:20px;border:3px solid #bbf7d0;border-top:3px solid #16a34a;border-radius:50%;display:inline-block;animation:spin 1s linear infinite;margin-right:8px;vertical-align:middle}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    @media(max-width:900px){.app{grid-template-columns:1fr}aside{display:none}.cards,.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<div class="app">
+<aside>
+  <div class="brand">🌿 FruitHarvest</div>
+  <div class="nav">
+    <div class="active">Dashboard</div>
+    <div>Products</div>
+    <div>Inventory</div>
+    <div>Health</div>
+  </div>
+</aside>
+<main>
+  <h1>Product & Warehouse Admin</h1>
+  <p>Manage products, upload images, update stock, monitor API health and internet connection.</p>
+
+  <section class="cards">
+    <div class="card"><b>Total Products</b><h2 id="totalProducts">0</h2></div>
+    <div class="card"><b>API Status</b><h2 id="apiStatus">...</h2></div>
+    <div class="card"><b>Deep Health</b><h2 id="deepStatus">...</h2></div>
+    <div class="card"><b>Internet</b><h2 id="netStatus">...</h2></div>
+  </section>
+
+  <section class="grid">
+    <div class="card">
+      <h2>Products</h2>
+      <button class="ghost" onclick="loadProducts()">Refresh</button>
+      <table>
+        <thead><tr><th>Name</th><th>SKU</th><th>Price</th><th>Status</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Create Product</h2>
+      <label>Name</label><input id="name" value="Apple">
+      <label>SKU</label><input id="sku" value="APL001">
+      <label>Category</label><input id="category" value="Fruits">
+      <label>Price</label><input id="price" type="number" value="5.99">
+      <label>Image</label><input id="image" type="file" accept="image/jpeg,image/png,image/webp">
+      <button class="primary" id="saveBtn" onclick="createProduct()">Save Product</button>
+      <button class="ghost" onclick="retryLast()">Retry</button>
+      <p id="status"></p>
+    </div>
+  </section>
+
+  <section class="card" style="margin-top:18px">
+    <h2>Update Warehouse</h2>
+    <label>Product ID</label><input id="productId">
+    <label>Warehouse</label><select id="warehouseId"><option>WH01</option><option>WH02</option></select>
+    <label>Stock</label><input id="stock" type="number" value="250">
+    <button class="primary" onclick="updateInventory()">Update Stock</button>
+    <p id="invStatus"></p>
+  </section>
+</main>
+</div>
+
+<script>
+const API_URL = window.FRUIT_HARVEST_CONFIG?.API_URL || "http://localhost:3000";
+let lastAction = null;
+
+async function loadHealth(){
+  const online = navigator.onLine;
+  netStatus.textContent = online ? "Connected" : "Offline";
+  netStatus.className = online ? "ok" : "bad";
+  try{
+    const r = await fetch(API_URL + "/health");
+    apiStatus.textContent = r.ok ? "Healthy" : "Down";
+    apiStatus.className = r.ok ? "ok" : "bad";
+  }catch{
+    apiStatus.textContent = "Down"; apiStatus.className = "bad";
+  }
+  try{
+    const r = await fetch(API_URL + "/health/deep");
+    deepStatus.textContent = r.ok ? "Healthy" : "Degraded";
+    deepStatus.className = r.ok ? "ok" : "bad";
+  }catch{
+    deepStatus.textContent = "Failed"; deepStatus.className = "bad";
+  }
+}
+
+async function uploadImage(productId){
+  const file = image.files[0];
+  if(!file) return "";
+  const r = await fetch(API_URL + "/api/v1/upload-url", {
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({productId,fileName:file.name,contentType:file.type})
+  });
+  const d = await r.json();
+  if(!r.ok) throw new Error(d.error || "Upload URL failed");
+  await fetch(d.uploadUrl,{method:"PUT",headers:{"Content-Type":file.type},body:file});
+  return d.imageKey;
+}
+
+async function createProduct(){
+  lastAction = createProduct;
+  saveBtn.disabled = true;
+  status.innerHTML = '<span class="spinner"></span>Creating product...';
+  try{
+    const tempId = crypto.randomUUID();
+    const imageKey = await uploadImage(tempId);
+    const payload = {name:name.value,sku:sku.value,category:category.value,price:Number(price.value),imageKey};
+    const r = await fetch(API_URL + "/api/v1/products", {
+      method:"POST",
+      headers:{"Content-Type":"application/json","Idempotency-Key":crypto.randomUUID()},
+      body:JSON.stringify(payload)
+    });
+    const d = await r.json();
+    if(!r.ok) throw new Error(d.error || "Create failed");
+    productId.value = d.productId;
+    status.textContent = "✅ Product created";
+    loadProducts();
+  }catch(e){
+    status.textContent = "❌ " + e.message;
+  }finally{
+    saveBtn.disabled = false;
+  }
+}
+
+async function updateInventory(){
+  invStatus.innerHTML = '<span class="spinner"></span>Updating inventory...';
+  try{
+    const r = await fetch(API_URL + "/api/v1/inventory/" + productId.value, {
+      method:"PUT",
+      headers:{"Content-Type":"application/json","Idempotency-Key":crypto.randomUUID()},
+      body:JSON.stringify({warehouseId:warehouseId.value,stock:Number(stock.value)})
+    });
+    const d = await r.json();
+    if(!r.ok) throw new Error(d.error || "Update failed");
+    invStatus.textContent = "✅ Inventory updated";
+  }catch(e){
+    invStatus.textContent = "❌ " + e.message;
+  }
+}
+
+async function loadProducts(){
+  try{
+    const r = await fetch(API_URL + "/api/v1/products");
+    const data = await r.json();
+    totalProducts.textContent = data.length;
+    rows.innerHTML = data.map(p=>`<tr><td>${p.name}</td><td>${p.sku}</td><td>$${p.price}</td><td>${p.status}</td></tr>`).join("");
+  }catch{}
+}
+
+function retryLast(){ if(lastAction) lastAction(); }
+
+window.addEventListener("online", loadHealth);
+window.addEventListener("offline", loadHealth);
+loadHealth(); loadProducts();
+</script>
+</body>
+</html>
