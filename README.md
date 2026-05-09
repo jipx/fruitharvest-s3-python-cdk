@@ -193,6 +193,7 @@ Upload frontend files:
 ```bash
 aws s3 sync frontend/ s3://YOUR-FRONTEND-BUCKET-NAME/ --delete
 ```
+aws s3 sync frontend/ s3://fruitharvestfrontendstack-frontendbucketefe2e19c-qgm9zyhjuprz/ --delete
 
 Then open the `FrontendUrl` CloudFront output.
 
