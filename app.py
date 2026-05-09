@@ -19,6 +19,7 @@ env = cdk.Environment(account=account, region=region)
 
 network = NetworkStack(app, "FruitHarvestNetworkStack", env=env)
 storage = StorageStack(app, "FruitHarvestStorageStack", env=env)
+certificate_arn = app.node.try_get_context("certificateArn")
 
 backend = BackendStack(
     app,

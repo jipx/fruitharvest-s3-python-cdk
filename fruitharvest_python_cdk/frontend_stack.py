@@ -29,7 +29,9 @@ class FrontendStack(Stack):
             default_root_object="index.html",
             default_behavior=cloudfront.BehaviorOptions(
                 origin=origins.S3Origin(frontend_bucket, origin_access_identity=oai),
-                viewer_protocol_policy=cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+                viewer_protocol_policy=cloudfront.ViewerProtocolPolicy.ALLOW_ALL
+              # for production   
+              # viewer_protocol_policy=cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
             ),
             error_responses=[
                 cloudfront.ErrorResponse(

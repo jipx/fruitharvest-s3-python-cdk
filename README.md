@@ -192,8 +192,41 @@ Upload frontend files:
 
 ```bash
 aws s3 sync frontend/ s3://YOUR-FRONTEND-BUCKET-NAME/ --delete
+
 ```
-aws s3 sync frontend/ s3://fruitharvestfrontendstack-frontendbucketefe2e19c-qgm9zyhjuprz/ --delete
+aws s3 sync frontend/ s3://fruitharvestfrontendstack-frontendbucketefe2e19c-qgm9zyhjuprz/ --delete `
+  --cache-control "no-cache, no-store, must-revalidate" 
+
+
+Production upload commands
+
+PowerShell:
+
+$BUCKET="YOUR-FRONTEND-BUCKET-NAME"
+
+# 1. Upload versioned/static assets with long cache
+aws s3 sync frontend/ s3://$BUCKET/ `
+  --exclude "index.html" `
+  --exclude "config.js" `
+  --cache-control "public, max-age=31536000, immutable" `
+  --delete
+
+# 2. Upload index.html with no-cache
+aws s3 cp frontend/index.html s3://$BUCKET/index.html `
+  --cache-control "no-cache, no-store, must-revalidate" `
+  --content-type "text/html"
+
+# 3. Upload config.js with no-cache
+aws s3 cp frontend/config.js s3://$BUCKET/config.js `
+  --cache-control "no-cache, no-store, must-revalidate" `
+  --content-type "application/javascript"
+
+  aws s3 cp frontend/config.js s3://fruitharvestfrontendstack-frontendbucketefe2e19c-qgm9zyhjuprz/ `
+  --cache-control "no-cache, no-store, must-revalidate" `
+  --content-type "application/javascript"
+
+
+
 
 Then open the `FrontendUrl` CloudFront output.
 
@@ -227,3 +260,8 @@ https://api.fruitharvest.com -> ALB HTTPS + ACM -> private EC2 backend
 ```
 
 Otherwise browsers may block API calls due to mixed content when the UI is served over HTTPS and the API uses plain HTTP.
+
+
+![alt text](<WhatsApp Image 2026-05-09 at 15.32.17.jpeg>)
+
+postmane documentation: https://documenter.getpostman.com/view/1200401/2sBXqNmJ5u
